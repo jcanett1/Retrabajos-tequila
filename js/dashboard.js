@@ -19,10 +19,13 @@ document.addEventListener('DOMContentLoaded', async function () {
 
   // ── Instancias de Chart.js ─────────────────
   let charts = {};
+  let cachedData = null;
+  let lastDataRefresh = null;
+  let searchDebounce = null;
 
   // ── Flatpickr para rango de fechas ─────────
   const esLocale = flatpickr.l10ns.es || flatpickr.l10ns.default;
-  flatpickr('#filtroRangoFecha', {
+  const dateRangePicker = flatpickr('#filtroRangoFecha', {
     locale: esLocale,
     mode: 'range',
     dateFormat: 'd/m/Y',
@@ -59,6 +62,66 @@ document.addEventListener('DOMContentLoaded', async function () {
     const d = parseDate(str);
     if (!d) return 0;
     return d.getFullYear() * 100 + (d.getMonth() + 1);
+  }
+
+  function getMonthFilterKey(str) {
+    const d = parseDate(str);
+    if (!d) return null;
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  }
+
+  function populateSelectOptions(selectId, allLabel, allValue, choices, preferredValue = allValue) {
+    const select = document.getElementById(selectId);
+    if (!select) return;
+
+    const previousValue = select.value;
+    select.replaceChildren(new Option(allLabel, allValue));
+    choices.forEach(choice => select.add(new Option(choice.label, choice.value)));
+
+    const availableValues = new Set(choices.map(choice => String(choice.value)));
+    if (availableValues.has(previousValue)) {
+      select.value = previousValue;
+    } else if (availableValues.has(String(preferredValue))) {
+      select.value = String(preferredValue);
+    } else {
+      select.value = allValue;
+    }
+  }
+
+  function getUniqueChoices(data, key, formatLabel = value => value) {
+    return [...new Set(data
+      .map(item => item[key])
+      .filter(value => value !== null && value !== undefined && String(value).trim() !== '')
+      .map(value => String(value).trim()))]
+      .sort((a, b) => a.localeCompare(b, 'es-MX', { numeric: true, sensitivity: 'base' }))
+      .map(value => ({ value, label: formatLabel(value) }));
+  }
+
+  function populateFilterOptions(data) {
+    const years = [...new Set(data.map(item => getYear(item.fecha)).filter(Boolean))]
+      .sort((a, b) => b - a)
+      .map(year => ({ value: String(year), label: String(year) }));
+
+    const monthsByKey = new Map();
+    data.forEach(item => {
+      const key = getMonthFilterKey(item.fecha);
+      if (key) monthsByKey.set(key, getMonthKey(item.fecha));
+    });
+    const months = [...monthsByKey.entries()]
+      .sort(([monthA], [monthB]) => monthB.localeCompare(monthA))
+      .map(([value, label]) => ({ value, label }));
+
+    populateSelectOptions('filtroAnio', 'Todos los años', 'todos', years, '2026');
+    populateSelectOptions('filtroMes', 'Todos los meses', 'todos', months);
+    populateSelectOptions('filtroCeldaDash', 'Todas las celdas', 'todas',
+      getUniqueChoices(data, 'celda', value => `Celda ${value}`));
+    populateSelectOptions('filtroTipoDefecto', 'Todos los tipos', 'todos', getUniqueChoices(data, 'tipoDefecto'));
+    populateSelectOptions('filtroCodigoDefecto', 'Todos los códigos', 'todos', getUniqueChoices(data, 'codigoDefecto'));
+    populateSelectOptions('filtroOperador', 'Todos los operadores', 'todos', getUniqueChoices(data, 'nombreoperador'));
+  }
+
+  function normalizeFilterValue(value) {
+    return String(value ?? '').trim().toLocaleLowerCase('es-MX');
   }
 
   function countBy(data, key) {
@@ -106,18 +169,48 @@ document.addEventListener('DOMContentLoaded', async function () {
 
   // ── Aplicar filtros ───────────────────────
   function applyFilters(data) {
-    const anio    = document.getElementById('filtroAnio').value;
-    const celda   = document.getElementById('filtroCeldaDash').value;
-    const rango   = document.getElementById('filtroRangoFecha').value;
+    const anio = document.getElementById('filtroAnio').value;
+    const mes = document.getElementById('filtroMes').value;
+    const celda = document.getElementById('filtroCeldaDash').value;
+    const tipoDefecto = document.getElementById('filtroTipoDefecto').value;
+    const codigoDefecto = document.getElementById('filtroCodigoDefecto').value;
+    const operador = document.getElementById('filtroOperador').value;
+    const busqueda = normalizeFilterValue(document.getElementById('filtroBusqueda').value);
+    const rango = document.getElementById('filtroRangoFecha').value;
 
     let filtered = [...data];
 
-    if (anio !== 'todos') {
+    if (anio && anio !== 'todos') {
       filtered = filtered.filter(item => getYear(item.fecha) === parseInt(anio));
     }
 
-    if (celda !== 'todas') {
-      filtered = filtered.filter(item => item.celda === celda);
+    if (mes && mes !== 'todos') {
+      filtered = filtered.filter(item => getMonthFilterKey(item.fecha) === mes);
+    }
+
+    if (celda && celda !== 'todas') {
+      filtered = filtered.filter(item => normalizeFilterValue(item.celda) === normalizeFilterValue(celda));
+    }
+
+    if (tipoDefecto && tipoDefecto !== 'todos') {
+      filtered = filtered.filter(item => normalizeFilterValue(item.tipoDefecto) === normalizeFilterValue(tipoDefecto));
+    }
+
+    if (codigoDefecto && codigoDefecto !== 'todos') {
+      filtered = filtered.filter(item => normalizeFilterValue(item.codigoDefecto) === normalizeFilterValue(codigoDefecto));
+    }
+
+    if (operador && operador !== 'todos') {
+      filtered = filtered.filter(item => normalizeFilterValue(item.nombreoperador) === normalizeFilterValue(operador));
+    }
+
+    if (busqueda) {
+      filtered = filtered.filter(item => {
+        const searchableText = [item.orden, item.parteId, item.nombreoperador, item.tipoDefecto, item.codigoDefecto]
+          .map(normalizeFilterValue)
+          .join(' ');
+        return searchableText.includes(busqueda);
+      });
     }
 
     if (rango) {
@@ -435,11 +528,16 @@ document.addEventListener('DOMContentLoaded', async function () {
   }
 
   // ── Render completo ───────────────────────
-  async function renderDashboard() {
-    document.getElementById('loadingOverlay').classList.remove('hidden');
+  async function renderDashboard(refreshData = false) {
+    const loadingOverlay = document.getElementById('loadingOverlay');
+    if (refreshData || !Array.isArray(cachedData)) {
+      loadingOverlay.classList.remove('hidden');
+      cachedData = await loadData();
+      lastDataRefresh = new Date();
+      populateFilterOptions(cachedData);
+    }
 
-    const allData = await loadData();
-    const data    = applyFilters(allData);
+    const data = applyFilters(cachedData || []);
 
     renderKPIs(data);
     renderTendencia(data);
@@ -451,15 +549,14 @@ document.addEventListener('DOMContentLoaded', async function () {
     renderTablaResumen(data);
 
     document.getElementById('ultimaActualizacion').textContent =
-      `Última actualización: ${new Date().toLocaleString('es-MX')} — ${data.length} registros`;
+      `Datos actualizados: ${lastDataRefresh.toLocaleString('es-MX')} — ${data.length.toLocaleString()} resultados de ${(cachedData || []).length.toLocaleString()} registros`;
 
-    document.getElementById('loadingOverlay').classList.add('hidden');
+    loadingOverlay.classList.add('hidden');
   }
 
   // ── Exportar Excel ────────────────────────
-  document.getElementById('exportExcelDash').addEventListener('click', async function () {
-    const allData = await loadData();
-    const data    = applyFilters(allData);
+  document.getElementById('exportExcelDash').addEventListener('click', function () {
+    const data = applyFilters(cachedData || []);
 
     const rows = data.map(i => ({
       Fecha:           i.fecha,
@@ -479,9 +576,8 @@ document.addEventListener('DOMContentLoaded', async function () {
   });
 
   // ── Exportar PDF ──────────────────────────
-  document.getElementById('exportPdfDash').addEventListener('click', async function () {
-    const allData = await loadData();
-    const data    = applyFilters(allData);
+  document.getElementById('exportPdfDash').addEventListener('click', function () {
+    const data = applyFilters(cachedData || []);
 
     const doc = new jspdf.jsPDF({ orientation: 'landscape' });
     doc.setFontSize(14);
@@ -500,11 +596,32 @@ document.addEventListener('DOMContentLoaded', async function () {
   });
 
   // ── Eventos de filtros ────────────────────
-  document.getElementById('btnRefresh').addEventListener('click', renderDashboard);
-  document.getElementById('filtroAnio').addEventListener('change', renderDashboard);
-  document.getElementById('filtroCeldaDash').addEventListener('change', renderDashboard);
-  document.getElementById('filtroRangoFecha').addEventListener('change', renderDashboard);
+  document.getElementById('btnRefresh').addEventListener('click', () => renderDashboard(true));
+
+  ['filtroAnio', 'filtroMes', 'filtroCeldaDash', 'filtroTipoDefecto', 'filtroCodigoDefecto', 'filtroOperador', 'filtroRangoFecha']
+    .forEach(id => document.getElementById(id).addEventListener('change', () => renderDashboard(false)));
+
+  document.getElementById('filtroBusqueda').addEventListener('input', () => {
+    clearTimeout(searchDebounce);
+    searchDebounce = setTimeout(() => renderDashboard(false), 200);
+  });
+
+  document.getElementById('btnClearFilters').addEventListener('click', () => {
+    const resetValues = {
+      filtroAnio: 'todos',
+      filtroMes: 'todos',
+      filtroCeldaDash: 'todas',
+      filtroTipoDefecto: 'todos',
+      filtroCodigoDefecto: 'todos',
+      filtroOperador: 'todos'
+    };
+    Object.entries(resetValues).forEach(([id, value]) => { document.getElementById(id).value = value; });
+    document.getElementById('filtroBusqueda').value = '';
+    dateRangePicker.clear();
+    clearTimeout(searchDebounce);
+    renderDashboard(false);
+  });
 
   // ── Carga inicial ─────────────────────────
-  renderDashboard();
+  renderDashboard(true);
 });

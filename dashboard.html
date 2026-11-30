@@ -113,7 +113,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 28px;
+      margin-bottom: 18px;
       flex-wrap: wrap;
       gap: 12px;
     }
@@ -124,22 +124,60 @@
       color: #1a2b45;
     }
 
-    .topbar-filters {
-      display: flex;
-      gap: 10px;
-      flex-wrap: wrap;
-      align-items: center;
+    .filter-panel {
+      background: var(--card-bg);
+      border-radius: 14px;
+      padding: 18px 20px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.06);
+      margin-bottom: 24px;
     }
 
-    .topbar-filters select,
-    .topbar-filters input {
+    .filter-panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .filter-panel-header h6 {
+      margin: 0;
+      color: #1a2b45;
+      font-weight: 700;
+      font-size: 0.95rem;
+    }
+
+    .filter-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .filter-field label {
+      display: block;
+      margin-bottom: 6px;
+      color: #526174;
+      font-size: 0.78rem;
+      font-weight: 600;
+    }
+
+    .filter-field select,
+    .filter-field input {
+      width: 100%;
+      min-height: 40px;
       border: 1px solid #dee2e6;
       border-radius: 8px;
-      padding: 7px 12px;
-      font-size: 0.85rem;
+      padding: 8px 11px;
+      font-size: 0.84rem;
       background: #fff;
       color: #333;
       outline: none;
+    }
+
+    .filter-field select:focus,
+    .filter-field input:focus {
+      border-color: #1a73e8;
+      box-shadow: 0 0 0 3px rgba(26,115,232,0.12);
     }
 
     .btn-refresh {
@@ -157,6 +195,24 @@
     }
 
     .btn-refresh:hover { background: #004494; }
+
+    .btn-clear-filters {
+      border: 1px solid #d8dee8;
+      border-radius: 8px;
+      padding: 7px 11px;
+      color: #526174;
+      background: #fff;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .btn-clear-filters:hover {
+      color: #1a73e8;
+      border-color: #1a73e8;
+      background: #f5f9ff;
+    }
 
     /* ── KPI Cards ── */
     .kpi-grid {
@@ -388,6 +444,20 @@
       .chart-card.col-6,
       .chart-card.col-4 { grid-column: span 12; }
     }
+
+    @media (max-width: 1200px) {
+      .filter-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+
+    @media (max-width: 768px) {
+      .filter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    @media (max-width: 576px) {
+      .filter-grid { grid-template-columns: 1fr; }
+      .filter-panel { padding: 16px; }
+      .filter-panel-header { align-items: flex-start; }
+    }
   </style>
 </head>
 <body>
@@ -425,28 +495,66 @@
       <h4><i class="fas fa-chart-bar me-2" style="color:#1a73e8;"></i>Dashboard de Retrabajos</h4>
       <small style="color:#6c757d;" id="ultimaActualizacion">Cargando...</small>
     </div>
-    <div class="topbar-filters">
-      <select id="filtroAnio">
-        <option value="todos">Todos los años</option>
-        <option value="2026" selected>2026</option>
-        <option value="2025">2025</option>
-        <option value="2024">2024</option>
-      </select>
-      <select id="filtroCeldaDash">
-        <option value="todas">Todas las celdas</option>
-        <option value="5">Celda 5</option>
-        <option value="6">Celda 6</option>
-        <option value="10">Celda 10</option>
-        <option value="11">Celda 11</option>
-        <option value="15">Celda 15</option>
-        <option value="16">Celda 16</option>
-      </select>
-      <input type="text" id="filtroRangoFecha" placeholder="Rango de fechas" style="width:200px;">
-      <button class="btn-refresh" id="btnRefresh">
-        <i class="fas fa-sync-alt"></i> Actualizar
+    <button class="btn-refresh" id="btnRefresh" type="button">
+      <i class="fas fa-sync-alt"></i> Actualizar datos
+    </button>
+  </div>
+
+  <section class="filter-panel" aria-label="Filtros detallados del dashboard">
+    <div class="filter-panel-header">
+      <h6><i class="fas fa-filter me-2" style="color:#1a73e8;"></i>Filtros detallados</h6>
+      <button class="btn-clear-filters" id="btnClearFilters" type="button">
+        <i class="fas fa-eraser me-1"></i> Limpiar filtros
       </button>
     </div>
-  </div>
+    <div class="filter-grid">
+      <div class="filter-field">
+        <label for="filtroAnio">Año</label>
+        <select id="filtroAnio">
+          <option value="todos">Todos los años</option>
+          <option value="2026" selected>2026</option>
+          <option value="2025">2025</option>
+          <option value="2024">2024</option>
+        </select>
+      </div>
+      <div class="filter-field">
+        <label for="filtroMes">Mes</label>
+        <select id="filtroMes"><option value="todos">Todos los meses</option></select>
+      </div>
+      <div class="filter-field">
+        <label for="filtroCeldaDash">Celda</label>
+        <select id="filtroCeldaDash">
+          <option value="todas">Todas las celdas</option>
+          <option value="5">Celda 5</option>
+          <option value="6">Celda 6</option>
+          <option value="10">Celda 10</option>
+          <option value="11">Celda 11</option>
+          <option value="15">Celda 15</option>
+          <option value="16">Celda 16</option>
+        </select>
+      </div>
+      <div class="filter-field">
+        <label for="filtroTipoDefecto">Tipo de defecto</label>
+        <select id="filtroTipoDefecto"><option value="todos">Todos los tipos</option></select>
+      </div>
+      <div class="filter-field">
+        <label for="filtroCodigoDefecto">Código de defecto</label>
+        <select id="filtroCodigoDefecto"><option value="todos">Todos los códigos</option></select>
+      </div>
+      <div class="filter-field">
+        <label for="filtroOperador">Operador</label>
+        <select id="filtroOperador"><option value="todos">Todos los operadores</option></select>
+      </div>
+      <div class="filter-field">
+        <label for="filtroBusqueda">Buscar registro</label>
+        <input type="search" id="filtroBusqueda" placeholder="Orden, parte, operador o defecto" autocomplete="off">
+      </div>
+      <div class="filter-field">
+        <label for="filtroRangoFecha">Rango de fechas</label>
+        <input type="text" id="filtroRangoFecha" placeholder="Seleccionar rango de fechas">
+      </div>
+    </div>
+  </section>
 
   <!-- KPIs -->
   <div class="kpi-grid" id="seccionKPIs">
