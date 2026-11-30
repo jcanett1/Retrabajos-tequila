@@ -314,24 +314,29 @@ document.addEventListener('DOMContentLoaded', async function () {
     const totalPages = Math.ceil(data.length / ITEMS_PER_PAGE) || 1;
     const startIndex = (currentPage - 1) * ITEMS_PER_PAGE + 1;
     const endIndex = Math.min(currentPage * ITEMS_PER_PAGE, data.length);
+    const tabLabel = tabName.charAt(0).toUpperCase() + tabName.slice(1);
 
-    document.getElementById(`info${tabName.charAt(0).toUpperCase() + tabName.slice(1)}`).textContent = 
-      data.length > 0 ? `${startIndex}-${endIndex} de ${data.length} registros` : '0 registros';
-    
-    document.getElementById(`currentPage${tabName.charAt(0).toUpperCase() + tabName.slice(1)}`).textContent = currentPage;
-    document.getElementById(`totalPages${tabName.charAt(0).toUpperCase() + tabName.slice(1)}`).textContent = totalPages;
+    ['', 'Top'].forEach(suffix => {
+      const info = document.getElementById(`info${tabLabel}${suffix}`);
+      const currentPageLabel = document.getElementById(`currentPage${tabLabel}${suffix}`);
+      const totalPagesLabel = document.getElementById(`totalPages${tabLabel}${suffix}`);
+      const prevBtn = document.getElementById(`prev${tabLabel}${suffix}`);
+      const nextBtn = document.getElementById(`next${tabLabel}${suffix}`);
 
-    // Actualizar estado de botones
-    const prevBtn = document.getElementById(`prev${tabName.charAt(0).toUpperCase() + tabName.slice(1)}`);
-    const nextBtn = document.getElementById(`next${tabName.charAt(0).toUpperCase() + tabName.slice(1)}`);
-    
-    if (prevBtn) prevBtn.disabled = currentPage === 1;
-    if (nextBtn) nextBtn.disabled = currentPage >= totalPages;
+      if (info) info.textContent = data.length > 0 ? `${startIndex}-${endIndex} de ${data.length} registros` : '0 registros';
+      if (currentPageLabel) currentPageLabel.textContent = currentPage;
+      if (totalPagesLabel) totalPagesLabel.textContent = totalPages;
+      if (prevBtn) prevBtn.disabled = currentPage === 1;
+      if (nextBtn) nextBtn.disabled = currentPage >= totalPages;
+    });
   }
 
   // ✅ Cargar y separar datos por año
   async function updateTable() {
-    const { data, error } = await supabaseClient.from('retrabajos').select('*');
+    const { data, error } = await supabaseClient
+      .from('retrabajos')
+      .select('*')
+      .order('fecha', { ascending: false, nullsFirst: false });
 
     if (error) {
       console.error("Error al cargar datos:", error);
@@ -349,6 +354,9 @@ document.addEventListener('DOMContentLoaded', async function () {
     });
 
     // Actualizar estado de paginación
+    paginationState.todos.currentPage = 1;
+    paginationState.year2026.currentPage = 1;
+    paginationState.anteriores.currentPage = 1;
     paginationState.todos.data = filteredData;
     paginationState.year2026.data = data2026;
     paginationState.anteriores.data = dataAnteriores;
@@ -366,34 +374,26 @@ document.addEventListener('DOMContentLoaded', async function () {
 
   // ✅ Configurar controles de paginación
   function setupPaginationControls(tabName) {
-    const prevBtn = document.getElementById(`prev${tabName.charAt(0).toUpperCase() + tabName.slice(1)}`);
-    const nextBtn = document.getElementById(`next${tabName.charAt(0).toUpperCase() + tabName.slice(1)}`);
+    const tabLabel = tabName.charAt(0).toUpperCase() + tabName.slice(1);
     const stateKey = tabName.toLowerCase().replace('2026', 'year2026');
+    const tableId = tabName === 'todos' ? 'retrabajosTableTodos' :
+                    tabName === '2026' ? 'retrabajosTable2026' : 'retrabajosTableAnteriores';
 
-    if (prevBtn) {
-      prevBtn.addEventListener('click', () => {
-        if (paginationState[stateKey].currentPage > 1) {
-          paginationState[stateKey].currentPage--;
-          const tableId = tabName === 'todos' ? 'retrabajosTableTodos' : 
-                          tabName === '2026' ? 'retrabajosTable2026' : 'retrabajosTableAnteriores';
-          renderTable(tableId, paginationState[stateKey].data, paginationState[stateKey].currentPage);
-          updatePaginationInfo(tabName, paginationState[stateKey].data, paginationState[stateKey].currentPage);
-        }
-      });
+    function changePage(direction) {
+      const state = paginationState[stateKey];
+      const totalPages = Math.ceil(state.data.length / ITEMS_PER_PAGE) || 1;
+      const nextPage = Math.max(1, Math.min(totalPages, state.currentPage + direction));
+      if (nextPage === state.currentPage) return;
+
+      state.currentPage = nextPage;
+      renderTable(tableId, state.data, nextPage);
+      updatePaginationInfo(tabName, state.data, nextPage);
     }
 
-    if (nextBtn) {
-      nextBtn.addEventListener('click', () => {
-        const totalPages = Math.ceil(paginationState[stateKey].data.length / ITEMS_PER_PAGE) || 1;
-        if (paginationState[stateKey].currentPage < totalPages) {
-          paginationState[stateKey].currentPage++;
-          const tableId = tabName === 'todos' ? 'retrabajosTableTodos' : 
-                          tabName === '2026' ? 'retrabajosTable2026' : 'retrabajosTableAnteriores';
-          renderTable(tableId, paginationState[stateKey].data, paginationState[stateKey].currentPage);
-          updatePaginationInfo(tabName, paginationState[stateKey].data, paginationState[stateKey].currentPage);
-        }
-      });
-    }
+    ['', 'Top'].forEach(suffix => {
+      document.getElementById(`prev${tabLabel}${suffix}`)?.addEventListener('click', () => changePage(-1));
+      document.getElementById(`next${tabLabel}${suffix}`)?.addEventListener('click', () => changePage(1));
+    });
   }
 
   // ✅ Insertar datos en Supabase

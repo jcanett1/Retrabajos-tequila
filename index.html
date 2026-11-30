@@ -502,6 +502,11 @@
       border-top: 1px solid var(--border);
     }
 
+    .pagination-container.pagination-top {
+      border-top: none;
+      border-bottom: 1px solid var(--border);
+    }
+
     .pagination-info {
       color: var(--text-muted);
       font-size: 0.82rem;
@@ -834,6 +839,14 @@
 
           <!-- Tab: Todos -->
           <div class="tab-pane fade show active" id="todos-tab" role="tabpanel">
+            <div class="pagination-container pagination-top" id="paginationTodosTop">
+              <div class="pagination-info">Mostrando <span id="infoTodosTop">0</span></div>
+              <div class="pagination-controls">
+                <button type="button" id="prevTodosTop"><i class="fas fa-chevron-left"></i> Anterior</button>
+                <span class="page-number">Página <span id="currentPageTodosTop">1</span> de <span id="totalPagesTodosTop">1</span></span>
+                <button type="button" id="nextTodosTop">Siguiente <i class="fas fa-chevron-right"></i></button>
+              </div>
+            </div>
             <div class="table-responsive">
               <table id="retrabajosTableTodos" class="data-table">
                 <thead>
@@ -863,6 +876,14 @@
 
           <!-- Tab: 2026 -->
           <div class="tab-pane fade" id="year2026-tab" role="tabpanel">
+            <div class="pagination-container pagination-top" id="pagination2026Top">
+              <div class="pagination-info">Mostrando <span id="info2026Top">0</span></div>
+              <div class="pagination-controls">
+                <button type="button" id="prev2026Top"><i class="fas fa-chevron-left"></i> Anterior</button>
+                <span class="page-number">Página <span id="currentPage2026Top">1</span> de <span id="totalPages2026Top">1</span></span>
+                <button type="button" id="next2026Top">Siguiente <i class="fas fa-chevron-right"></i></button>
+              </div>
+            </div>
             <div class="table-responsive">
               <table id="retrabajosTable2026" class="data-table">
                 <thead>
@@ -892,6 +913,14 @@
 
           <!-- Tab: Años Anteriores -->
           <div class="tab-pane fade" id="anteriores-tab" role="tabpanel">
+            <div class="pagination-container pagination-top" id="paginationAnterioresTop">
+              <div class="pagination-info">Mostrando <span id="infoAnterioresTop">0</span></div>
+              <div class="pagination-controls">
+                <button type="button" id="prevAnterioresTop"><i class="fas fa-chevron-left"></i> Anterior</button>
+                <span class="page-number">Página <span id="currentPageAnterioresTop">1</span> de <span id="totalPagesAnterioresTop">1</span></span>
+                <button type="button" id="nextAnterioresTop">Siguiente <i class="fas fa-chevron-right"></i></button>
+              </div>
+            </div>
             <div class="table-responsive">
               <table id="retrabajosTableAnteriores" class="data-table">
                 <thead>
